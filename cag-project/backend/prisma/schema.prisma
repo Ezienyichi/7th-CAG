@@ -1,0 +1,152 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "rhel-openssl-1.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  name         String
+  role         Role       @default(BUYER)
+  avatar       String?
+  location     String?
+  stripeId     String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  artworks     Artwork[]  @relation("ArtistArtworks")
+  orders       Order[]    @relation("BuyerOrders")
+  wishlist     Wishlist[]
+  reviews      Review[]
+}
+
+enum Role { BUYER ARTIST CHARITY ADMIN }
+
+model Artwork {
+  id          String         @id @default(uuid())
+  title       String
+  description String
+  medium      String
+  size        String
+  year        Int
+  price       Float
+  edition     String         @default("1/1 Original")
+  hasCert     Boolean        @default(true)
+  emoji       String         @default("🎨")
+  status      ArtStatus      @default(ACTIVE)
+  artistId    String
+  artist      User           @relation("ArtistArtworks", fields: [artistId], references: [id])
+  sdgId       Int
+  sdg         SDG            @relation(fields: [sdgId], references: [id])
+  charityId   String
+  charity     Charity        @relation(fields: [charityId], references: [id])
+  charityPct  Int            @default(15)
+  images      ArtworkImage[]
+  orderItems  OrderItem[]
+  wishlistedBy Wishlist[]
+  reviews     Review[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+enum ArtStatus { ACTIVE SOLD DRAFT }
+
+model ArtworkImage {
+  id        String  @id @default(uuid())
+  url       String
+  label     String?
+  order     Int     @default(0)
+  artworkId String
+  artwork   Artwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+}
+
+model SDG {
+  id       Int       @id
+  name     String
+  emoji    String
+  color    String
+  artworks Artwork[]
+}
+
+model Charity {
+  id          String    @id @default(uuid())
+  name        String
+  description String
+  image       String?
+  stripeId    String?
+  raised      Float     @default(0)
+  goal        Float     @default(100000)
+  projects    Int       @default(0)
+  sdgs        Int[]
+  artworks    Artwork[]
+  payouts     Payout[]
+  createdAt   DateTime  @default(now())
+}
+
+model Order {
+  id               String      @id @default(uuid())
+  buyerId          String
+  buyer            User        @relation("BuyerOrders", fields: [buyerId], references: [id])
+  items            OrderItem[]
+  total            Float
+  charityTotal     Float
+  status           OrderStatus @default(PENDING)
+  stripePaymentId  String?
+  shippingName     String?
+  shippingEmail    String?
+  shippingAddress  String?
+  shippingCity     String?
+  shippingPostcode String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+}
+
+enum OrderStatus { PENDING PAID SHIPPED DELIVERED CANCELLED }
+
+model OrderItem {
+  id         String  @id @default(uuid())
+  orderId    String
+  order      Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  artworkId  String
+  artwork    Artwork @relation(fields: [artworkId], references: [id])
+  price      Float
+  charityPct Int
+  charityAmt Float
+  certId     String?
+}
+
+model Payout {
+  id        String   @id @default(uuid())
+  charityId String
+  charity   Charity  @relation(fields: [charityId], references: [id])
+  amount    Float
+  stripeId  String?
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artworkId String
+  artwork   Artwork  @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@unique([userId, artworkId])
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  artworkId String
+  artwork   Artwork  @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+}
